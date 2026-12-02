@@ -111,15 +111,8 @@ namespace spmst_lms_development
                 return "SU";
             }
 
-            string[] tokens = name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length == 1)
-            {
-                return tokens[0].Substring(0, Math.Min(2, tokens[0].Length)).ToUpper();
-            }
-
-            string firstInitial = tokens[0].Substring(0, 1);
-            string lastInitial = tokens[tokens.Length - 1].Substring(0, 1);
-            return (firstInitial + lastInitial).ToUpper();
+            // One shared implementation (first word + last word) lives in ProfileHelper.
+            return spmst_lms_development.Assets.Helper.ProfileHelper.GetInitialsFromFullName(name);
         }
 
         public static bool IsLoggedIn() => !string.IsNullOrEmpty(UserID);

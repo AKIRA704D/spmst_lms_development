@@ -252,15 +252,8 @@ namespace spmst_lms_development.Users.Staff.Inventory
 
             try
             {
-                string relative = coverPath.Replace("~/", string.Empty)
-                                           .Replace("\\", "/")
-                                           .TrimStart('/');
-                string physical = Server.MapPath("~/" + relative);
-
-                if (File.Exists(physical))
-                {
-                    File.Delete(physical);
-                }
+                // Deletes the file only if no other resource still uses it and it is not the bundled default cover.
+                spmst_lms_development.Assets.Helper.BookCoverHelper.DeleteIfUnreferenced(coverPath);
             }
             catch
             {

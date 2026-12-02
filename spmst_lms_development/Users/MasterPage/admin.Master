@@ -849,13 +849,17 @@
                                 NavigateUrl="~/Users/Admin/Dashboard/adminDashC.aspx" CssClass="nav-menu-item">
                                 <i class="fa-solid fa-chart-pie"></i><span>Admin Dashboard</span>
                             </asp:HyperLink>
+                            <asp:HyperLink ID="lnkPatronDashboard" runat="server"
+                                NavigateUrl="~/Users/Patron/Dashboard/PatronDash.aspx" CssClass="nav-menu-item">
+                                <i class="fa-solid fa-chart-pie"></i><span>Patron Dashboard</span>
+                            </asp:HyperLink>
                         </div>
                     </div>
 
                     <div id="subGroupCirculation" runat="server" class="nav-submenu">
                         <button type="button" class="nav-submenu-toggle" aria-expanded="false">
                             <i class="fa-solid fa-handshake"></i>
-                            <span>Circulation / Transactions</span>
+                            <span>Transactions</span>
                             <i class="fa-solid fa-chevron-down nav-submenu-chevron"></i>
                         </button>
                         <div class="nav-submenu-list">
@@ -882,6 +886,10 @@
                             <asp:HyperLink ID="lnkAttendance" runat="server"
                                 NavigateUrl="~/Users/Staff/Attendance/AttendanceMonitor.aspx" CssClass="nav-menu-item">
                                 <i class="fa-solid fa-calendar-days"></i><span>Attendance Monitor</span>
+                            </asp:HyperLink>
+                            <asp:HyperLink ID="lnkTransactionImports" runat="server"
+                                NavigateUrl="~/Users/Staff/Import/TransactionImport.aspx" CssClass="nav-menu-item">
+                                <i class="fa-solid fa-file-import"></i><span>Transaction Imports</span>
                             </asp:HyperLink>
                         </div>
                     </div>
@@ -939,20 +947,6 @@
                             <asp:HyperLink ID="lnkProfile" runat="server"
                                 NavigateUrl="~/Users/Patron/Profile/Profile.aspx" CssClass="nav-menu-item">
                                 <i class="fa-solid fa-person"></i><span>Profile</span>
-                            </asp:HyperLink>
-                        </div>
-                    </div>
-
-                    <div id="subGroupTransactions" runat="server" class="nav-submenu">
-                        <button type="button" class="nav-submenu-toggle" aria-expanded="false">
-                            <i class="fa-solid fa-right-left"></i>
-                            <span>Transactions</span>
-                            <i class="fa-solid fa-chevron-down nav-submenu-chevron"></i>
-                        </button>
-                        <div class="nav-submenu-list">
-                            <asp:HyperLink ID="lnkTransactionImports" runat="server"
-                                NavigateUrl="~/Users/Staff/Import/TransactionImport.aspx" CssClass="nav-menu-item">
-                                <i class="fa-solid fa-file-import"></i><span>Transaction Imports</span>
                             </asp:HyperLink>
                         </div>
                     </div>
@@ -1050,8 +1044,6 @@
                 <header class="desktop-header">
                     <div class="d-flex align-items-center gap-3">
                         <div class="lmsa-logo-set desktop-logo-set">
-                            <div class="desktop-logo-frame"><%= BrandingService.SchoolImg("") %></div>
-                            <div class="desktop-logo-frame"><%= BrandingService.LibraryImg("") %></div>
                             <div class="desktop-logo-frame"><%= BrandingService.SystemImg("") %></div>
                         </div>
                         <div class="desktop-role-badge">

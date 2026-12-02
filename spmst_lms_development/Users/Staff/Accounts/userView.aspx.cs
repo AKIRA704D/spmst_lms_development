@@ -56,7 +56,8 @@ namespace spmst_lms_development.Users.Staff.Accounts
                     query = @"SELECT student_id AS user_id,
                      first_name, middle_name, last_name, extension_name,
                      gender, mobile_number, email,
-                     institute, course, section, year_level,
+institute, course, section, year_level,
+                     institute_id, program_id,
                      address, profile_path
                     FROM Students WHERE student_id = @id";
                 }
@@ -65,7 +66,7 @@ namespace spmst_lms_development.Users.Staff.Accounts
                     query = @"SELECT faculty_id AS user_id,
                      first_name, middle_name, last_name, extension_name,
                      gender, mobile_number, email,
-                     institute,
+institute, institute_id,
                      address, profile_path
                     FROM Faculty WHERE faculty_id = @id";
                 }
@@ -75,7 +76,7 @@ namespace spmst_lms_development.Users.Staff.Accounts
                     query = @"SELECT staff_id AS user_id,
                      first_name, middle_name, last_name, extension_name,
                      gender, mobile_number, email,
-                     office_department, is_head_librarian,
+office_department, is_head_librarian, department_id,
                      address, profile_path
                     FROM Staff WHERE staff_id = @id";
                 }
@@ -107,25 +108,9 @@ namespace spmst_lms_development.Users.Staff.Accounts
                         litUserID.Text = userId;
                         litUserIDDetail.Text = userId;
 
-                        // Avatar: real photo if profile_path resolves, otherwise initials.
-                        string initials = BuildInitials(first, last);
-
-                        string resolved = ResolveProfileImage(Get(dr, "profile_path"));
-
-                        if (!string.IsNullOrEmpty(resolved))
-                        {
-                            string safeSrc = Server.HtmlEncode(resolved);
-                            string safeAlt = Server.HtmlEncode(initials);
-                            string safeInitials = initials.Replace("'", "\\'");
-
-                            litAvatar.Text =
-                                $"<img src=\"{safeSrc}\" alt=\"{safeAlt}\" " +
-                                $"onerror=\"this.outerHTML='{safeInitials}'\" />";
-                        }
-                        else
-                        {
-                            litAvatar.Text = Server.HtmlEncode(initials);
-                        }
+                        // Avatar: uploaded photo when the file exists, otherwise the person's initials
+                        // (one shared rule in ProfileHelper; never a logo or book icon).
+                        litAvatar.Text = ProfileHelper.AvatarHtml(Get(dr, "profile_path"), first, last, "profile-avatar");
 
                         // Contact block — identical columns across all three tables.
                         litGender.Text = Get(dr, "gender", "N/A");
@@ -238,6 +223,16 @@ namespace spmst_lms_development.Users.Staff.Accounts
         }
 
         /// <summary>Reads a column as a trimmed string, returning a fallback for NULL/empty.</summary>
+        private static int? GetNullableInt(System.Data.IDataRecord dr, string col)
+        {
+            try
+            {
+                int o = dr.GetOrdinal(col);
+                return dr.IsDBNull(o) ? (int?)null : Convert.ToInt32(dr.GetValue(o));
+            }
+            catch (IndexOutOfRangeException) { return null; }   // column not selected for this role
+        }
+
         private static string Get(IDataRecord dr, string column, string fallback = "")
         {
             int i = dr.GetOrdinal(column);
@@ -274,9 +269,7 @@ namespace spmst_lms_development.Users.Staff.Accounts
         /// <summary>Two-letter placeholder from the first and last names.</summary>
         private static string BuildInitials(string first, string last)
         {
-            char f = !string.IsNullOrEmpty(first) ? char.ToUpper(first[0]) : '?';
-            char l = !string.IsNullOrEmpty(last) ? char.ToUpper(last[0]) : '\0';
-            return l == '\0' ? f.ToString() : new string(new[] { f, l });
+            return ProfileHelper.GetInitials(first, last);
         }
 
         /// <summary>

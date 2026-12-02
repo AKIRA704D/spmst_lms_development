@@ -59,18 +59,21 @@ namespace spmst_lms_development.Users.Admin.Dashboard
                     NULLIF(TRIM(s.course), '')    AS program,
                     s.gender AS gender,
                     NULLIF(TRIM(s.year_level), '') AS year_level,
-                    CONCAT_WS(' ', s.first_name, NULLIF(s.middle_name, ''), s.last_name, NULLIF(s.extension_name, '')) AS full_name
+                    CONCAT_WS(' ', s.first_name, NULLIF(s.middle_name, ''), s.last_name, NULLIF(s.extension_name, ''))AS full_name,
+                    s.profile_path AS profile_path, s.institute_id AS institute_id, s.program_id AS program_id, NULL AS department_id
                FROM students s
              UNION ALL
              SELECT f.faculty_id, 'Faculty',
                     NULLIF(TRIM(f.institute), ''), NULL, f.gender, NULL,
-                    CONCAT_WS(' ', f.first_name, NULLIF(f.middle_name, ''), f.last_name, NULLIF(f.extension_name, ''))
+                    CONCAT_WS(' ', f.first_name, NULLIF(f.middle_name, ''), f.last_name,NULLIF(f.extension_name, '')),
+                    f.profile_path, f.institute_id, NULL, NULL
                FROM faculty f
               WHERE f.faculty_id NOT IN (SELECT student_id FROM students)
              UNION ALL
              SELECT st.staff_id, 'Staff',
                     NULLIF(TRIM(st.office_department), ''), NULL, st.gender, NULL,
-                    CONCAT_WS(' ', st.first_name, NULLIF(st.middle_name, ''), st.last_name, NULLIF(st.extension_name, ''))
+                    CONCAT_WS(' ', st.first_name, NULLIF(st.middle_name, ''), st.last_name,NULLIF(st.extension_name, '')),
+                    st.profile_path, NULL, NULL, st.department_id
                FROM staff st
               WHERE st.staff_id NOT IN (SELECT student_id FROM students)
                 AND st.staff_id NOT IN (SELECT faculty_id FROM faculty)
@@ -124,7 +127,8 @@ namespace spmst_lms_development.Users.Admin.Dashboard
 
                     // ----- Patrons -----
                     case "patronfilters": result = GetPatronFilters(context); break;
-                    case "patronoverview": result = GetPatronOverview(context); break;
+case "patronoverview": result = GetPatronOverview(context); break;
+                    case "topborrowers": result = GetTopBorrowers(context); break;
                     case "penalties": result = GetPenalties(context); break;
 
                     // ----- Attendance -----
@@ -169,7 +173,8 @@ namespace spmst_lms_development.Users.Admin.Dashboard
                     tab = DashTab.Circulation; return true;
 
                 case "patronfilters":
-                case "patronoverview":
+case "patronoverview":
+                case "topborrowers":
                 case "penalties":
                     tab = DashTab.Patrons; return true;
 
@@ -784,7 +789,19 @@ namespace spmst_lms_development.Users.Admin.Dashboard
 
                 int total = CountPatrons(conn, f);
 
-                var instRows = TopList(conn, f, "d.institute", 4);
+// Each institute row carries its logo: institute logo (by InstituteID) -> department logo
+                // (staff are grouped by office/department) -> School logo.
+                var instIds = LoadNameIdMap(conn, "institutes", "institute_id", "institute_name");
+                var depIds = LoadNameIdMap(conn, "departments", "department_id", "department_name");
+                Func<string, string> logoFor = delegate(string name)
+                {
+                    int id;
+                    string url = null;
+                    if (name != null && instIds.TryGetValue(name, out id)) url = BrandingService.InstituteUrl(id);
+                    else if (name != null && depIds.TryGetValue(name, out id)) url = BrandingService.DepartmentUrl(id);
+                    return url ?? BrandingService.SchoolUrl;
+                };
+                var instRows = TopList(conn, f, "d.institute", 4, logoFor);
                 var progRows = TopList(conn, f, "d.program", 4);
 
                 int faculty = 0, student = 0, staff = 0, male = 0, female = 0, unspecified = 0;
@@ -819,8 +836,73 @@ namespace spmst_lms_development.Users.Admin.Dashboard
             }
         }
 
+        private static Dictionary<string, int> LoadNameIdMap(MySqlConnection conn, string table, string idCol, string nameCol)
+        {
+            var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = new MySqlCommand("SELECT " + idCol + ", " + nameCol + " FROM " + table, conn))
+            using (var r = cmd.ExecuteReader())
+                while (r.Read()) map[Convert.ToString(r[1])] = Convert.ToInt32(r[0]);
+            return map;
+        }
+
+        /// <summary>
+        /// Top 20 borrowers (Students, Faculty and Staff) by checkouts, honouring the patron filters.
+        /// Picture = uploaded photo, else the org logo for the borrower type (Student: program then institute,
+        /// Faculty: institute, Staff: department), else the School logo. Never the System logo.
+        /// </summary>
+        private object GetTopBorrowers(HttpContext ctx)
+        {
+            var f = PatronFilter.From(ctx);
+            var items = new List<object>();
+            using (var conn = new MySqlConnection(DbHelper.ConnStr))
+            {
+                conn.Open();
+                var sql = new StringBuilder(@"
+                    SELECT d.uid, d.ptype, d.full_name, d.institute, d.program, d.profile_path,
+                           d.institute_id, d.program_id, d.department_id, x.borrows
+                      FROM (SELECT user_id, COUNT(*) AS borrows
+                              FROM transactions
+                             WHERE status IN ('Borrowed','Returned')
+                             GROUP BY user_id) x
+                      JOIN " + PatronDir + @" ON d.uid = x.user_id
+                     WHERE 1=1");
+                using (var cmd = new MySqlCommand("", conn))
+                {
+                    f.Apply(sql, cmd, null);
+                    sql.Append(" ORDER BY x.borrows DESC, d.full_name ASC, d.uid ASC LIMIT 20");
+                    cmd.CommandText = sql.ToString();
+                    cmd.CommandTimeout = 60;
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        int rank = 0;
+                        while (r.Read())
+                        {
+                            rank++;
+                            string role = Convert.ToString(r["ptype"]);
+                            string unit = role == "Student"
+                                ? (r["program"] == DBNull.Value ? "" : Convert.ToString(r["program"]))
+                                : (r["institute"] == DBNull.Value ? "" : Convert.ToString(r["institute"]));
+                            items.Add(new
+                            {
+                                rank = rank,
+                                id = Convert.ToString(r["uid"]),
+                                name = Convert.ToString(r["full_name"]),
+                                type = role,
+                                unit = unit,
+                                borrows = Convert.ToInt32(r["borrows"]),
+                                // Real photo URL or null; the browser then renders the person's initials (SpAvatar).
+                                image = BrandingService.BorrowerPhotoUrl(
+                                    r["profile_path"] == DBNull.Value ? null : Convert.ToString(r["profile_path"]))
+                            });
+                        }
+                    }
+                }
+            }
+            return new { items = items, count = items.Count, fallbackLogo = BrandingService.SchoolUrl };
+        }
+
         /// <summary>Counts per value of 'col' for the active filters; percentage is relative to the filtered rows that HAVE a value.</summary>
-        private static List<object> TopList(MySqlConnection conn, PatronFilter f, string col, int limit)
+private static List<object> TopList(MySqlConnection conn, PatronFilter f, string col, int limit, Func<string, string> logoFor = null)
         {
             var sql = new StringBuilder("SELECT " + col + " AS name, COUNT(*) AS cnt FROM " + PatronDir + " WHERE " + col + " IS NOT NULL");
             var rows = new List<KeyValuePair<string, int>>();
@@ -847,7 +929,7 @@ namespace spmst_lms_development.Users.Admin.Dashboard
             for (int i = 0; i < rows.Count && i < limit; i++)
             {
                 int pct = baseTotal > 0 ? (int)Math.Round(rows[i].Value * 100.0 / baseTotal, MidpointRounding.AwayFromZero) : 0;
-                list.Add(new { name = rows[i].Key, count = rows[i].Value, percentage = pct });
+list.Add(new { name = rows[i].Key, count = rows[i].Value, percentage = pct, logo = logoFor != null ? logoFor(rows[i].Key) : null });
             }
             return list;
         }

@@ -19,7 +19,7 @@
     <script src="<%= ResolveUrl("~/Assets/Script/offline-guard.js") %>"></script>
     <script src="<%= ResolveUrl("~/Assets/Script/process-indicator.js") %>"></script>
 </head>
-<body style="--sp-bg-img: url('<%= ResolveUrl("~/Assets/Logo/lmsa_bg.jpg") %>');">
+<body style="--sp-bg-img: url('<%= ResolveUrl("~/Assets/Images/Logo/Defaults/lmsa_bg.jpg") %>');">
     <form id="form1" runat="server">
         <asp:ScriptManager AsyncPostBackTimeout="60" ID="ScriptManager1" runat="server"></asp:ScriptManager>
 

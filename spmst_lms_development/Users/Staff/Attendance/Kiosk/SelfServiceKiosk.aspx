@@ -288,8 +288,8 @@
     <!-- TOP HEADER BAR -->
     <header class="kiosk-topbar">
         <div class="topbar-logos">
-            <Img src="<%= ResolveUrl("~/Assets/Logo/spmst_logo_wbg.png") %>" onerror="this.style.display='none'" alt="SPAMAST Seal" />
-            <Img src="<%= ResolveUrl("~/Assets/Logo/lib_logo_wbg.png") %>" onerror="this.style.display='none'" alt="LiBRA Logo" />
+            <Img src="<%= ResolveUrl("~/Assets/Images/Logo/Defaults/spmst_logo_wbg.png") %>" onerror="this.style.display='none'" alt="SPAMAST Seal" />
+            <Img src="<%= ResolveUrl("~/Assets/Images/Logo/Defaults/lib_logo_wbg.png") %>" onerror="this.style.display='none'" alt="LiBRA Logo" />
             <div class="topbar-brand">
                 <span class="brand-libra">LiBRA</span>
                 <span class="brand-spamast">SPAMAST</span>
@@ -323,7 +323,7 @@
                 <div class="tab-pane fade show active" id="formPane" role="tabpanel">
                     <div class="text-center">
                         <div class="form-logo mx-auto">
-                            <Img src="<%= ResolveUrl("~/Assets/Logo/lib_logo_wbg.png") %>" onerror="this.style.display='none'" alt="LiBRA" />
+                            <Img src="<%= ResolveUrl("~/Assets/Images/Logo/Defaults/lib_logo_wbg.png") %>" onerror="this.style.display='none'" alt="LiBRA" />
                             <span class="form-logo-fallback">LB</span>
                         </div>
                         <h2 class="form-welcome">Welcome to LiBRA</h2>

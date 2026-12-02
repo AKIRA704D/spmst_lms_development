@@ -36,5 +36,5 @@ var LsUI = {
 
 function handleImageError(imgElement) {
     imgElement.onerror = null;
-    imgElement.src = LsUI.assetUrl('Assets/Covers/default-placeholder.png'); // Ensure this exists!
+    imgElement.src = LsUI.assetUrl('Assets/Covers/default-cover.jpg');
 }

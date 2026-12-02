@@ -1,4 +1,5 @@
 ﻿using MySql.Data.MySqlClient;
+using spmst_lms_development.Assets.Helper;
 using System;
 using System.Configuration;
 using System.IO;
@@ -12,7 +13,6 @@ namespace spmst_lms_development.Users.Staff.Accounts
     {
         private readonly string connStr = ConfigurationManager.ConnectionStrings["LmsDb"].ConnectionString;
 
-        private const string ProfileFolderVirtual = "~/Assets/Profile/";
         private const int MaxPhotoBytes = 5 * 1024 * 1024;
         private static readonly string[] AllowedExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
 
@@ -62,7 +62,7 @@ namespace spmst_lms_development.Users.Staff.Accounts
             // ---------- Save photo BEFORE the transaction ----------
             try
             {
-                profilePath = SaveProfilePhoto(userId);
+                profilePath = SaveProfilePhoto(userId, role);
             }
             catch (Exception photoEx)
             {
@@ -111,6 +111,7 @@ namespace spmst_lms_development.Users.Staff.Accounts
                         }
 
                         trans.Commit();
+                        OrgDirectory.SyncBorrowerIds();
 
                         SetResult("success", "Success!", "Patron account registered successfully.");
                     }
@@ -152,7 +153,7 @@ namespace spmst_lms_development.Users.Staff.Accounts
         //  PROFILE PHOTO HANDLING
         // =============================================================
 
-        private string SaveProfilePhoto(string userId)
+        private string SaveProfilePhoto(string userId, string role)
         {
             HttpPostedFile file = null;
 
@@ -176,43 +177,19 @@ namespace spmst_lms_development.Users.Staff.Accounts
             if (file == null || file.ContentLength <= 0)
                 return null;
 
-            string originalName = file.FileName ?? string.Empty;
-            string ext = (Path.GetExtension(originalName) ?? string.Empty).ToLowerInvariant();
+            // Centralized pipeline: real-signature validation, resize (no upscaling), true WebP encoding.
+            ImageResult res = ImageService.Process(file, ImageCategory.Profile, ImageFolders.ProfileKeyForRole(role), userId);
+            if (!res.Success)
+                throw new Exception(res.Error);
 
-            if (!AllowedExtensions.Contains(ext))
-                throw new Exception("Invalid image format. Allowed: JPG, JPEG, PNG, GIF, WEBP.");
-
-            if (file.ContentLength > MaxPhotoBytes)
-                throw new Exception("Profile photo must be 5 MB or smaller.");
-
-            string physicalFolder = Server.MapPath(ProfileFolderVirtual);
-            if (!Directory.Exists(physicalFolder))
-                Directory.CreateDirectory(physicalFolder);
-
-            string safeId = string.Join("_", (userId ?? "user").Split(Path.GetInvalidFileNameChars()));
-            if (string.IsNullOrEmpty(safeId)) safeId = "user";
-
-            string fileName = $"{safeId}_{DateTime.Now:yyyyMMddHHmmssfff}{ext}";
-            string physicalPath = Path.Combine(physicalFolder, fileName);
-
-            file.SaveAs(physicalPath);
-
-            return ProfileFolderVirtual + fileName;
+            return "~/" + res.RelativePath;   // "~/Assets/Images/Profiles/{Students|Faculty|Staff}/..." stored in profile_path
         }
 
         private void DeleteProfilePhoto(string virtualPath)
         {
             if (string.IsNullOrEmpty(virtualPath)) return;
-            try
-            {
-                string virt = virtualPath.Trim();
-                if (!virt.StartsWith("~/"))
-                    virt = "~/" + virt.TrimStart('~', '/');
-
-                string physical = Server.MapPath(virt);
-                if (File.Exists(physical)) File.Delete(physical);
-            }
-            catch { /* best-effort */ }
+            // Deletes only when no other record references the file and it is not a bundled default.
+            ImageService.TryDeleteIfUnreferenced(virtualPath.Trim().TrimStart('~', '/'));
         }
 
         private static void SafeRollback(MySqlTransaction trans)

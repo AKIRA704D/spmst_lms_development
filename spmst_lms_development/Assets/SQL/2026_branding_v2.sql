@@ -87,7 +87,7 @@ SELECT DISTINCT TRIM(institute) FROM faculty  WHERE institute IS NOT NULL AND TR
 INSERT IGNORE INTO programs (program_name, institute_id)
 SELECT TRIM(s.course), MIN(i.institute_id)
 FROM students s
-LEFT JOIN institutes i ON i.institute_name = TRIM(s.institute)
+LEFT JOIN institutes i ON i.institute_name = TRIM(s.institute) COLLATE utf8mb4_unicode_ci
 WHERE s.course IS NOT NULL AND TRIM(s.course) <> ''
 GROUP BY TRIM(s.course);
 
@@ -111,13 +111,13 @@ CALL sp_lmsa_add_index('faculty',  'idx_faculty_institute_id',   '`institute_id`
 CALL sp_lmsa_add_index('staff',    'idx_staff_department_id',    '`department_id`');
 
 -- Back-fill IDs from the existing text values
-UPDATE students s JOIN institutes i ON i.institute_name = TRIM(s.institute)
+UPDATE students s JOIN institutes i ON i.institute_name = TRIM(s.institute) COLLATE utf8mb4_unicode_ci
    SET s.institute_id = i.institute_id WHERE s.institute_id IS NULL;
-UPDATE students s JOIN programs p ON p.program_name = TRIM(s.course)
+UPDATE students s JOIN programs p ON p.program_name = TRIM(s.course) COLLATE utf8mb4_unicode_ci
    SET s.program_id = p.program_id WHERE s.program_id IS NULL;
-UPDATE faculty f JOIN institutes i ON i.institute_name = TRIM(f.institute)
+UPDATE faculty f JOIN institutes i ON i.institute_name = TRIM(f.institute) COLLATE utf8mb4_unicode_ci
    SET f.institute_id = i.institute_id WHERE f.institute_id IS NULL;
-UPDATE staff st JOIN departments d ON d.department_name = TRIM(st.office_department)
+UPDATE staff st JOIN departments d ON d.department_name = TRIM(st.office_department) COLLATE utf8mb4_unicode_ci
    SET st.department_id = d.department_id WHERE st.department_id IS NULL;
 
 CALL sp_lmsa_add_fk('students', 'fk_students_institute',  'FOREIGN KEY (`institute_id`)  REFERENCES `institutes` (`institute_id`)   ON DELETE SET NULL');
@@ -196,16 +196,16 @@ ORDER BY ol.sort_order, ol.logo_id LIMIT 1;
 
 -- Guaranteed baseline rows pointing at the bundled files (never overwrites the above)
 INSERT INTO branding_logos (logo_category, logo_name, logo_path, is_default)
-SELECT 'School', 'SPAMAST', 'Assets/Logo/spamast_logo.png', 1
+SELECT 'School', 'SPAMAST', 'Assets/Images/Logo/Defaults/spamast_logo.png', 1
 WHERE NOT EXISTS (SELECT 1 FROM branding_logos WHERE logo_category = 'School');
 
 INSERT INTO branding_logos (logo_category, logo_name, logo_path, department_id, is_default)
-SELECT 'Department', 'School Library', 'Assets/Logo/spamast_library_logo.png', d.department_id, 1
+SELECT 'Department', 'School Library', 'Assets/Images/Logo/Defaults/spamast_library_logo.png', d.department_id, 1
 FROM departments d WHERE d.department_name = 'Library'
   AND NOT EXISTS (SELECT 1 FROM branding_logos WHERE logo_category = 'Department');
 
 INSERT INTO branding_logos (logo_category, logo_name, logo_path, is_default)
-SELECT 'System', 'LMSA', 'Assets/Logo/spamast_lmsa_logo.png', 1
+SELECT 'System', 'LMSA', 'Assets/Images/Logo/Defaults/spamast_lmsa_logo.png', 1
 WHERE NOT EXISTS (SELECT 1 FROM branding_logos WHERE logo_category = 'System');
 
 DROP PROCEDURE IF EXISTS sp_lmsa_add_column;

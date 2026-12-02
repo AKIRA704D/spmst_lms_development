@@ -13,7 +13,7 @@ namespace spmst_lms_development.Assets.Helper
     /// </summary>
     public static class LogoHelper
     {
-        // Corrected: these now point at files that actually exist in Assets/Logo.
+        // Corrected: these now point at files that actually exist in Assets/Images/Logo/Defaults.
         public const string DefaultSchoolLogo    = BrandingService.DefaultSchool;
         public const string DefaultLibraryLogo   = BrandingService.DefaultLibrary;
         public const string DefaultInstituteLogo = BrandingService.DefaultSystem;

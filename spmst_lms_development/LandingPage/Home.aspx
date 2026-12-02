@@ -317,6 +317,7 @@
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="scripts" runat="server">
+    <script src="<%= ResolveUrl("~/Assets/Script/sp-avatar.js") %>"></script>
     <script>
         // ---------- Responsive page size ----------
         function getPageSize() {
@@ -411,7 +412,7 @@
                     return '' +
                         '<div class="lmsa-card lmsa-borrower-card">' +
                         '  <span class="lmsa-rank-badge ' + rankClass(b.rank) + ' rank-pin">' + b.rank + '</span>' +
-                        '  <img class="lmsa-borrower-avatar" src="' + assetUrl(b.profilePath) + '" alt="" onerror="this.src=appRoot+\'Assets/Profile/default-cover.png\'" />' +
+                        '  ' + SpAvatar.html(b.profilePath ? assetUrl(b.profilePath) : '', b.fullName, 'lmsa-borrower-avatar') +
                         '  <div class="lmsa-borrower-name">' + lmsaEscape(b.fullName) + '</div>' +
                         '  <div class="lmsa-borrower-role ' + roleBadgeClass(b.role) + '">' + lmsaEscape(b.role) + '</div>' +
                         '  <div class="lmsa-borrower-count"><b>' + b.borrowCount + '</b> borrow' + (b.borrowCount === 1 ? '' : 's') + '</div>' +

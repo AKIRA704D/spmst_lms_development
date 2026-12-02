@@ -150,12 +150,25 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Assets\Images\Logo\Defaults\lib_logo.png" />
+    <Content Include="Assets\Images\Logo\Defaults\lib_logo_wbg.png" />
+    <Content Include="Assets\Images\Logo\Defaults\lmsa_bg.jpg" />
+    <Content Include="Assets\Images\Logo\Defaults\lmsa_logo.png" />
+    <Content Include="Assets\Images\Logo\Defaults\spamast_library_logo.png" />
+    <Content Include="Assets\Images\Logo\Defaults\spamast_lmsa_logo.png" />
+    <Content Include="Assets\Images\Logo\Defaults\spamast_logo.png" />
+    <Content Include="Assets\Images\Logo\Defaults\spmst_logo.jpg" />
+    <Content Include="Assets\Images\Logo\Defaults\spmst_logo_wbg.png" />
     <Content Include="Assets\Script\admin-dashboard.js" />
     <Content Include="Assets\Script\library-settings-common.js" />
     <Content Include="Assets\Script\lmsa-analytics.js" />
     <Content Include="Assets\Script\lmsa-dash-core.js" />
     <Content Include="Assets\Script\lmsa-pager.js" />
     <Content Include="Assets\Script\process-indicator.js" />
+    <Content Include="Assets\Script\sp-avatar.js" />
+    <Content Include="Assets\SQL\2026_branding_v2.sql" />
+    <Content Include="Assets\SQL\2026_organization_logos.sql" />
+    <Content Include="Assets\SQL\2026_phase2_image_tree.sql" />
     <Content Include="Assets\Themes\admin-dashboard.css" />
     <Content Include="Assets\Themes\book_borrow-theme.css" />
     <Content Include="Assets\Themes\browse-catalog-theme.css" />
@@ -169,14 +182,7 @@
     <Content Include="Assets\Themes\lmsa-pager.css" />
     <Content Include="Assets\Themes\LoginPage.css" />
     <Content Include="Assets\Themes\patron-dashboard-theme.css" />
-    <Content Include="Assets\Profile\default-cover.png" />
     <Content Include="Assets\Covers\default-cover.jpg" />
-    <Content Include="Assets\Logo\lib_logo.png" />
-    <Content Include="Assets\Logo\lib_logo_wbg.png" />
-    <Content Include="Assets\Logo\lmsa_bg.jpg" />
-    <Content Include="Assets\Logo\lmsa_logo.png" />
-    <Content Include="Assets\Logo\spmst_logo.jpg" />
-    <Content Include="Assets\Logo\spmst_logo_wbg.png" />
     <Content Include="Assets\Themes\Penalties.css" />
     <Content Include="Assets\Themes\reservations-theme.css" />
     <Content Include="Assets\Themes\SettlePay.css" />
@@ -191,7 +197,6 @@
     <Content Include="Users\Admin\Settings\LibraryContactSettings.aspx" />
     <Content Include="Users\Admin\Settings\LibraryServicesSettings.aspx" />
     <Content Include="Users\Admin\Settings\LibrarySettings.aspx" />
-    <Content Include="LandingPage\library_settings_migration.sql" />
     <Content Include="LandingPage\Services.aspx" />
     <Content Include="LandingPage\Terms.aspx" />
     <Content Include="Login\forgotpass.aspx" />
@@ -286,6 +291,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets\Helper\AlertHelper.cs" />
+    <Compile Include="Assets\Helper\BookCoverHelper.cs" />
     <Compile Include="Assets\Helper\BrandingService.cs" />
     <Compile Include="Assets\Helper\DbHelper.cs" />
     <Compile Include="Assets\Helper\EmailHelper.cs" />
@@ -299,6 +305,7 @@
     <Compile Include="Assets\Helper\Handlers\ReservationStatusHandler.ashx.cs">
       <DependentUpon>ReservationStatusHandler.ashx</DependentUpon>
     </Compile>
+    <Compile Include="Assets\Helper\ImageFolders.cs" />
     <Compile Include="Assets\Helper\ImageService.cs" />
     <Compile Include="Assets\Helper\InputHelper.cs" />
     <Compile Include="Assets\Helper\LogoHelper.cs" />
@@ -310,6 +317,7 @@
     <Compile Include="Assets\Helper\Notifications\PenaltyNotificationService.cs" />
     <Compile Include="Assets\Helper\Notifications\PenaltyPushService.cs" />
     <Compile Include="Assets\Helper\Notifications\PenaltySmsService.cs" />
+    <Compile Include="Assets\Helper\OrgDirectory.cs" />
     <Compile Include="Assets\Helper\ProfileHelper.cs" />
     <Compile Include="Assets\Helper\ReservationSmsService.cs" />
     <Compile Include="Assets\Helper\ReplacementService.cs" />
@@ -354,6 +362,9 @@
     </Compile>
     <Compile Include="Users\Admin\Dashboard\DashboardData.ashx.cs">
       <DependentUpon>DashboardData.ashx</DependentUpon>
+    </Compile>
+    <Compile Include="Users\Admin\Settings\ImageMigration.ashx.cs">
+      <DependentUpon>ImageMigration.ashx</DependentUpon>
     </Compile>
     <Compile Include="Users\Admin\Settings\LibraryAboutSettings.aspx.cs">
       <DependentUpon>LibraryAboutSettings.aspx</DependentUpon>
@@ -775,11 +786,13 @@
     <Content Include="LandingPage\LandingData.ashx" />
     <Content Include="Assets\Helper\Handlers\NotificationPoll.ashx" />
     <Content Include="Assets\Helper\Handlers\ReservationStatusHandler.ashx" />
+    <Content Include="Assets\Images\Profiles\Staff\2023-114000_20261126105937_7c67cc4d.webp" />
     <None Include="packages.config" />
     <Content Include="SmsTick.ashx" />
     <None Include="Properties\PublishProfiles\spamastlibrary-001-site1 - FTP.pubxml" />
     <None Include="Properties\PublishProfiles\spamastlibrary-001-site1 - Web Deploy.pubxml" />
     <Content Include="Users\Admin\Dashboard\DashboardData.ashx" />
+    <Content Include="Users\Admin\Settings\ImageMigration.ashx" />
     <None Include="Web.Debug.config">
       <DependentUpon>Web.config</DependentUpon>
     </None>
@@ -787,9 +800,7 @@
       <DependentUpon>Web.config</DependentUpon>
     </None>
   </ItemGroup>
-  <ItemGroup>
-    <Folder Include="Assets\SQL\" />
-  </ItemGroup>
+  <ItemGroup />
   <PropertyGroup>
     <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">10.0</VisualStudioVersion>
     <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>

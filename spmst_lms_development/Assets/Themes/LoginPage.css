@@ -4,7 +4,7 @@
 
 /* Base Page Setup & Library Blurred Background */
 body {
-    background: linear-gradient(rgba(11, 61, 44, 0.4), rgba(11, 61, 44, 0.4)), url('../../Assets/Logo/lmsa_bg.jpg') no-repeat center center fixed;
+    background: linear-gradient(rgba(11, 61, 44, 0.4), rgba(11, 61, 44, 0.4)), url('../../Assets/Images/Logo/Defaults/lmsa_bg.jpg') no-repeat center center fixed;
     background-size: cover;
     font-family: var(--sp-sans);
     color: var(--sp-ink);

@@ -88,6 +88,7 @@ namespace spmst_lms_development.Users.MasterPage
         {
             // ---------- Core Operations → Dashboards ----------
             Allow(lnkAdminDashboard, RoleAdmin, RoleStaffC);
+            Allow(lnkPatronDashboard, PatronsOnly);
 
             // ---------- Core Operations → Circulation / Transactions ----------
             Allow(lnkBookBorrow, RoleAdmin, RoleStaffC);
@@ -131,7 +132,7 @@ namespace spmst_lms_development.Users.MasterPage
             //  SUBMENU VISIBILITY  (hide any submenu with zero children)
             // =====================================================
             subGroupDashboards.Visible = AnyVisible(
-                lnkAdminDashboard);
+                lnkAdminDashboard, lnkPatronDashboard);
 
             subGroupCirculation.Visible = AnyVisible(
                 lnkBookBorrow, lnkToPickUp, lnkReservations,
@@ -145,7 +146,6 @@ namespace spmst_lms_development.Users.MasterPage
             subGroupUsers.Visible = AnyVisible(
                 lnkAccounts, lnkUserImports, lnkProfile);
 
-            subGroupTransactions.Visible = AnyVisible(lnkTransactionImports);
             subGroupNotifications.Visible = AnyVisible(lnkNotifications);
 
             subGroupFeedback.Visible = AnyVisible(lnkFeedbackRequest, lnkFeedback);
@@ -159,8 +159,7 @@ namespace spmst_lms_development.Users.MasterPage
                 subGroupDashboards, subGroupCirculation, subGroupCatalog);
 
             navGroupManagement.Visible = AnyVisible(
-                subGroupLibrary, subGroupUsers,
-                subGroupTransactions, subGroupNotifications);
+                subGroupLibrary, subGroupUsers, subGroupNotifications);
 
             navGroupRegistry.Visible = AnyVisible(
                 subGroupFeedback, subGroupReports, subGroupSystem);

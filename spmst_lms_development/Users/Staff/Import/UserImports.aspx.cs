@@ -259,6 +259,7 @@ namespace spmst_lms_development.Users.Staff.Import
                             }
 
                             tx.Commit();
+                            spmst_lms_development.Assets.Helper.OrgDirectory.SyncBorrowerIds();
 
                             successCount++;
                             resultRow["status"] = "Imported";

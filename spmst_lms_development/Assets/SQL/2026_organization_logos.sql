@@ -31,8 +31,8 @@ CREATE TABLE IF NOT EXISTS `organization_logos` (
 -- Seed defaults (only if table is empty).
 INSERT INTO `organization_logos` (`entity_type`, `entity_name`, `logo_path`, `is_active`, `sort_order`)
 SELECT * FROM (
-    SELECT 'School'  AS entity_type, 'SPAMAST'          AS entity_name, 'Assets/Logo/spamast_logo_wbg.png' AS logo_path, 1 AS is_active, 1 AS sort_order
-    UNION ALL SELECT 'Library', 'SPAMAST Library', 'Assets/Logo/lib_logo_wbg.png',  1, 2
-    UNION ALL SELECT 'Library', 'LMSA',            'Assets/Logo/lmsa_logo.png',     1, 3
+    SELECT 'School'  AS entity_type, 'SPAMAST'          AS entity_name, 'Assets/Images/Logo/Defaults/spamast_logo_wbg.png' AS logo_path, 1 AS is_active, 1 AS sort_order
+    UNION ALL SELECT 'Library', 'SPAMAST Library', 'Assets/Images/Logo/Defaults/lib_logo_wbg.png',  1, 2
+    UNION ALL SELECT 'Library', 'LMSA',            'Assets/Images/Logo/Defaults/lmsa_logo.png',     1, 3
 ) seed
 WHERE NOT EXISTS (SELECT 1 FROM `organization_logos`);

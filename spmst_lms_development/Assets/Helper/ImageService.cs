@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Configuration;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -11,13 +11,13 @@ using MySql.Data.MySqlClient;
 
 namespace spmst_lms_development.Assets.Helper
 {
-    public enum ImageCategory { Profile, Logo, General }
+    public enum ImageCategory { Profile, Logo, Cover, General }
 
     public sealed class ImageResult
     {
         public bool Success;
         public string Error;            // user-safe message
-        public string RelativePath;     // e.g. Assets/Profile/S2024-0001_20261125_ab12cd34.webp
+        public string RelativePath;     // e.g. Assets/Images/Profiles/Students/2024-0001_20261125_ab12cd34.webp
         public string Format;           // webp | png | jpg  (png/jpg only when WebP engine is unavailable)
         public bool IsWebP;
         public int Width, Height;
@@ -40,24 +40,11 @@ namespace spmst_lms_development.Assets.Helper
         public const int MaxSourceDimension = 8000;               // reject absurd sources
         public const long MaxSourcePixels = 40L * 1000 * 1000;    // 40 MP decompression-bomb guard
 
-        // Folders images may be written to (keys are the ONLY allowed values; no caller-supplied paths).
-        private static string FolderFor(string key)
-        {
-            switch (key)
-            {
-                case "profile":     return "Assets/Profile";
-                case "school":      return "Assets/Branding/School";
-                case "system":      return "Assets/Branding/System";
-                case "departments": return "Assets/Branding/Departments";
-                case "institutes":  return "Assets/Branding/Institutes";
-                case "programs":    return "Assets/Branding/Programs";
-                case "other":       return "Assets/Other";
-                default: throw new ArgumentException("Unknown image folder key.");
-            }
-        }
+        // Folders images may be written to: keys only (see ImageFolders); no caller-supplied paths.
+        private static string FolderFor(string key) { return ImageFolders.Resolve(key); }
 
-        private static int MaxEdge(ImageCategory c) { return c == ImageCategory.Profile ? 512 : c == ImageCategory.Logo ? 1200 : 1600; }
-        private static int Quality(ImageCategory c) { return c == ImageCategory.Logo ? 92 : 82; }
+        private static int MaxEdge(ImageCategory c) { return c == ImageCategory.Profile ? 512 : c == ImageCategory.Cover ? 900 : c == ImageCategory.Logo ? 1200 : 1600; }
+        private static int Quality(ImageCategory c) { return c == ImageCategory.Logo ? 92 : c == ImageCategory.Cover ? 80 : 82; }
 
         // ------------------------------------------------------------------ public API
         public static ImageResult Process(HttpPostedFile file, ImageCategory category, string folderKey, string namePrefix)
@@ -89,7 +76,7 @@ namespace spmst_lms_development.Assets.Helper
                 string folderAbs = SafeMap(folderRel);
                 Directory.CreateDirectory(folderAbs);
 
-                string stem = SafeStem(namePrefix) + "_" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + "_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                string stem = NewStem(namePrefix);
 
                 byte[] output; int w, h; string ext; bool webp;
                 string warning = null;
@@ -135,12 +122,10 @@ namespace spmst_lms_development.Assets.Helper
             try
             {
                 if (string.IsNullOrWhiteSpace(relativePath)) return false;
-                string rel = relativePath.Trim().Replace('\\', '/').TrimStart('~', '/');
+                string rel = ImageFolders.Normalize(relativePath);
                 if (rel.Contains("..")) return false;
-                if (rel.StartsWith("Assets/Logo/", StringComparison.OrdinalIgnoreCase)) return false; // bundled defaults
-                if (!(rel.StartsWith("Assets/Branding/", StringComparison.OrdinalIgnoreCase) ||
-                      rel.StartsWith("Assets/Profile/", StringComparison.OrdinalIgnoreCase) ||
-                      rel.StartsWith("Assets/Other/", StringComparison.OrdinalIgnoreCase))) return false;
+                if (ImageFolders.IsBundledDefault(rel)) return false;     // bundled defaults are never deleted
+                if (!ImageFolders.IsDeletable(rel)) return false;         // only files the app itself created
                 if (IsReferenced(rel)) return false;
 
                 string abs = SafeMap(rel);
@@ -162,13 +147,71 @@ namespace spmst_lms_development.Assets.Helper
                          + (SELECT COUNT(*) FROM students WHERE profile_path = @p OR profile_path = CONCAT('~/', @p))
                          + (SELECT COUNT(*) FROM faculty  WHERE profile_path = @p OR profile_path = CONCAT('~/', @p))
                          + (SELECT COUNT(*) FROM staff    WHERE profile_path = @p OR profile_path = CONCAT('~/', @p))
-                         + (SELECT COUNT(*) FROM organization_logos WHERE logo_path = @p)";
+                         + (SELECT COUNT(*) FROM organization_logos WHERE logo_path = @p)
+                         + (SELECT COUNT(*) FROM library_resources WHERE cover_path = @p OR cover_path = CONCAT('~/', @p))";
                 using (var cmd = new MySqlCommand(sql, conn))
                 {
                     cmd.Parameters.AddWithValue("@p", rel);
                     return Convert.ToInt64(cmd.ExecuteScalar()) > 0;
                 }
             }
+        }
+
+        /// <summary>
+        /// Copies an existing, already-WebP file into a managed folder under a new unique name (no re-encode).
+        /// Used by the migration tool to move legacy uploads into the standard tree. The source is left in
+        /// place; the caller decides when to delete it (after the database has been re-pointed and verified).
+        /// </summary>
+        public static ImageResult RelocateExisting(string sourceRelativePath, string folderKey, string namePrefix)
+        {
+            try
+            {
+                string src = ImageFolders.Normalize(sourceRelativePath);
+                if (src.Length == 0 || src.Contains("..")) return Fail("Invalid source path.");
+                string srcAbs = SafeMap(src);
+                if (!File.Exists(srcAbs)) return Fail("Source file is missing.");
+                byte[] data = File.ReadAllBytes(srcAbs);
+                if (data.Length == 0) return Fail("Source file is empty.");
+                string kind = DetectSignature(data);
+                if (kind == null) return Fail("Source is not a recognised image.");
+
+                string folderRel = FolderFor(folderKey);
+                string folderAbs = SafeMap(folderRel);
+                Directory.CreateDirectory(folderAbs);
+
+                string ext = kind == "jpg" ? "jpg" : kind;   // keep the real format; non-WebP files are converted by Process() instead
+                string fileName = NewStem(namePrefix) + "." + ext;
+                string fullPath = Path.GetFullPath(Path.Combine(folderAbs, fileName));
+                if (!fullPath.StartsWith(Path.GetFullPath(folderAbs), StringComparison.OrdinalIgnoreCase)) return Fail("Invalid target path.");
+                if (File.Exists(fullPath)) return Fail("A file with that name already exists. Please retry.");
+
+                string tmp = fullPath + ".tmp";
+                File.WriteAllBytes(tmp, data);
+                File.Move(tmp, fullPath);
+                return new ImageResult { Success = true, RelativePath = folderRel + "/" + fileName, Format = ext, IsWebP = kind == "webp",
+                                         OriginalBytes = data.Length, NewBytes = data.Length };
+            }
+            catch (Exception) { return Fail("The file could not be moved."); }
+        }
+
+        private static string NewStem(string prefix)
+        {
+            return SafeStem(prefix) + "_" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + "_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+        }
+
+        // ------------------------------------------------------------------ engine probe
+        private static bool? _webpOk;
+        // 1x1 transparent PNG
+        private static readonly byte[] ProbePng = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+        /// <summary>True when Magick.NET loads and really produces WebP on this server (result cached).</summary>
+        public static bool WebPAvailable()
+        {
+            if (_webpOk.HasValue) return _webpOk.Value;
+            byte[] o; int w, h; string e;
+            _webpOk = TryEncodeWithMagick(ProbePng, ImageCategory.Logo, out o, out w, out h, out e) && DetectSignature(o) == "webp";
+            return _webpOk.Value;
         }
 
         // ------------------------------------------------------------------ validation helpers
@@ -193,7 +236,7 @@ namespace spmst_lms_development.Assets.Helper
             return sb.Length > 40 ? sb.ToString(0, 40) : sb.ToString();
         }
 
-        private static string SafeMap(string rel)
+        public static string SafeMap(string rel)
         {
             string root = Path.GetFullPath(HostingEnvironment.MapPath("~/"));
             string full = Path.GetFullPath(HostingEnvironment.MapPath("~/" + rel));

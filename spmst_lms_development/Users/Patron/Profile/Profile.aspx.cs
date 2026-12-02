@@ -161,7 +161,7 @@ namespace spmst_lms_development.Users.Patron
             string fullName = $"{fName} {mName} {lName}".Trim();
             if (!string.IsNullOrEmpty(extName)) fullName += $" {extName}";
 
-            litInitials.Text = $"{(fName.Length > 0 ? fName.Substring(0, 1).ToUpper() : "")}{(lName.Length > 0 ? lName.Substring(0, 1).ToUpper() : "")}";
+            litInitials.Text = ProfileHelper.GetInitials(fName, lName);
             litCardName.Text = string.IsNullOrEmpty(fullName) ? "UNKNOWN" : fullName;
             litCardID.Text = userId;
 
@@ -428,6 +428,7 @@ namespace spmst_lms_development.Users.Patron
                         }
 
                         cmd.ExecuteNonQuery();
+                        OrgDirectory.SyncBorrowerIds();
                     }
 
                     ShowSweetAlert("Success", "Profile updated successfully.", "success");

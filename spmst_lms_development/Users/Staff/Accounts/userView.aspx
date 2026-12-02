@@ -69,6 +69,7 @@
             width: 100%; height: 100%;
             object-fit: cover; display: block;
         }
+        .profile-photo-wrapper .sp-avatar-initials { width: 100%; height: 100%; font-size: 2.75rem; }
 
         .profile-meta { flex: 1; min-width: 220px; }
         .profile-name {

@@ -22,5 +22,37 @@
     --sp-wrap: 1400px;
     --sp-radius: 8px;
     /* Branding */
-    --sp-logo: url("../Logo/spmst_logo.jpg");
+    --sp-logo: url("../Images/Logo/Defaults/spmst_logo.jpg");
+}
+
+/* ============================================================
+   Shared image components (global; used by every page)
+   ============================================================ */
+/* Profile picture fallback: initials on the SPAMAST green. Size comes from the container/class it is used with. */
+.sp-avatar-initials.sp-avatar-initials {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 0;
+    background: var(--sp-green-700);
+    color: #fff;
+    font-family: var(--sp-sans);
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    user-select: none;
+    overflow: hidden;
+    object-fit: initial;
+}
+.sp-avatar-img { object-fit: cover; }
+
+/* Book cover: show the WHOLE cover, never crop or stretch it. */
+.sp-cover {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
 }

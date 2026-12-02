@@ -69,6 +69,15 @@ namespace spmst_lms_development.Users.MasterPage
         protected global::System.Web.UI.WebControls.HyperLink lnkAdminDashboard;
 
         /// <summary>
+        /// lnkPatronDashboard control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HyperLink lnkPatronDashboard;
+
+        /// <summary>
         /// subGroupCirculation control.
         /// </summary>
         /// <remarks>
@@ -130,6 +139,15 @@ namespace spmst_lms_development.Users.MasterPage
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.HyperLink lnkAttendance;
+
+        /// <summary>
+        /// lnkTransactionImports control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HyperLink lnkTransactionImports;
 
         /// <summary>
         /// subGroupCatalog control.
@@ -220,24 +238,6 @@ namespace spmst_lms_development.Users.MasterPage
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.HyperLink lnkProfile;
-
-        /// <summary>
-        /// subGroupTransactions control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.HtmlControls.HtmlGenericControl subGroupTransactions;
-
-        /// <summary>
-        /// lnkTransactionImports control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.HyperLink lnkTransactionImports;
 
         /// <summary>
         /// subGroupNotifications control.

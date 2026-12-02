@@ -60,6 +60,12 @@ namespace spmst_lms_development.Users.Admin.Settings
                     case "uploadlogo": result = UploadLogo(context); break;
                     case "resetlogo": result = ResetLogo(); break;
 
+                    // Branding v2 (five logo categories)
+                    case "listlogos": result = ListLogos(); break;
+                    case "listentities": result = ListEntities(); break;
+                    case "savelogo": result = SaveLogo(context); break;
+                    case "deletelogo": result = DeleteLogo(context); break;
+
                     default:
                         WriteJson(context, new { success = false, message = "Unknown action." });
                         return;
@@ -159,6 +165,272 @@ namespace spmst_lms_development.Users.Admin.Settings
             BrandingService.Invalidate();
             if (!string.IsNullOrEmpty(oldPath)) ImageService.TryDeleteIfUnreferenced(oldPath);
             return GetBranding();
+        }
+
+        // ==========================================================================
+        // BRANDING V2 : School / Department / System / Institute / Program logos
+        // ==========================================================================
+
+        private static readonly string[] LogoCategories = { "School", "Department", "System", "Institute", "Program" };
+
+        private object ListLogos()
+        {
+            var rows = new List<object>();
+            using (var conn = OpenConnection())
+            using (var cmd = new MySqlCommand(@"
+                SELECT b.logo_id, b.logo_category, b.logo_name, b.logo_path, b.is_active, b.is_default, b.version,
+                       b.department_id, b.institute_id, b.program_id,
+                       COALESCE(d.department_name, i.institute_name, p.program_name) AS entity_name,
+                       b.updated_at
+                FROM branding_logos b
+                LEFT JOIN departments d ON d.department_id = b.department_id
+                LEFT JOIN institutes  i ON i.institute_id  = b.institute_id
+                LEFT JOIN programs    p ON p.program_id    = b.program_id
+                ORDER BY FIELD(b.logo_category,'School','System','Department','Institute','Program'),
+                         b.is_default DESC, entity_name, b.logo_name", conn))
+            using (var r = cmd.ExecuteReader())
+            {
+                while (r.Read())
+                {
+                    string path = Convert.ToString(r["logo_path"]);
+                    rows.Add(new
+                    {
+                        logoId = Convert.ToInt32(r["logo_id"]),
+                        category = Convert.ToString(r["logo_category"]),
+                        name = Convert.ToString(r["logo_name"]),
+                        path = path,
+                        url = "/" + path.TrimStart('/') + "?v=" + Convert.ToInt32(r["version"]),
+                        fileOk = BrandingService.IsUsable(path),
+                        isActive = Convert.ToInt32(r["is_active"]) == 1,
+                        isDefault = Convert.ToInt32(r["is_default"]) == 1,
+                        departmentId = r["department_id"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["department_id"]),
+                        instituteId = r["institute_id"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["institute_id"]),
+                        programId = r["program_id"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["program_id"]),
+                        entityName = r["entity_name"] == DBNull.Value ? "" : Convert.ToString(r["entity_name"])
+                    });
+                }
+            }
+            return rows;
+        }
+
+        private object ListEntities()
+        {
+            var deps = new List<object>(); var insts = new List<object>(); var progs = new List<object>();
+            using (var conn = OpenConnection())
+            {
+                using (var c = new MySqlCommand("SELECT department_id, department_name FROM departments WHERE is_active = 1 ORDER BY department_name", conn))
+                using (var r = c.ExecuteReader()) while (r.Read()) deps.Add(new { id = Convert.ToInt32(r[0]), name = Convert.ToString(r[1]) });
+                using (var c = new MySqlCommand("SELECT institute_id, institute_name FROM institutes WHERE is_active = 1 ORDER BY institute_name", conn))
+                using (var r = c.ExecuteReader()) while (r.Read()) insts.Add(new { id = Convert.ToInt32(r[0]), name = Convert.ToString(r[1]) });
+                using (var c = new MySqlCommand("SELECT program_id, program_name, institute_id FROM programs WHERE is_active = 1 ORDER BY program_name", conn))
+                using (var r = c.ExecuteReader()) while (r.Read()) progs.Add(new { id = Convert.ToInt32(r[0]), name = Convert.ToString(r[1]), instituteId = r[2] == DBNull.Value ? (int?)null : Convert.ToInt32(r[2]) });
+            }
+            return new { departments = deps, institutes = insts, programs = progs };
+        }
+
+        /// <summary>Find an entity id by exact name, or create it (inside the caller's transaction).</summary>
+        private static int GetOrCreateEntity(MySqlConnection conn, MySqlTransaction tx, string table, string idCol, string nameCol, string name, int? parentInstituteId)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0 || name.Length > 100) throw new ArgumentException("Enter a name (max 100 characters).");
+            using (var sel = new MySqlCommand("SELECT " + idCol + " FROM " + table + " WHERE " + nameCol + " = @n LIMIT 1", conn, tx))
+            {
+                sel.Parameters.AddWithValue("@n", name);
+                var o = sel.ExecuteScalar();
+                if (o != null && o != DBNull.Value) return Convert.ToInt32(o);
+            }
+            string sql = table == "programs"
+                ? "INSERT INTO programs (program_name, institute_id) VALUES (@n, @inst)"
+                : "INSERT INTO " + table + " (" + nameCol + ") VALUES (@n)";
+            using (var ins = new MySqlCommand(sql, conn, tx))
+            {
+                ins.Parameters.AddWithValue("@n", name);
+                if (table == "programs") ins.Parameters.AddWithValue("@inst", (object)parentInstituteId ?? DBNull.Value);
+                ins.ExecuteNonQuery();
+                return (int)ins.LastInsertedId;
+            }
+        }
+
+        private object SaveLogo(HttpContext context)
+        {
+            var f = context.Request.Form;
+            int logoId; int.TryParse(f["logoId"], out logoId);
+            string category = (f["category"] ?? "").Trim();
+            if (Array.IndexOf(LogoCategories, category) < 0) throw new ArgumentException("Choose a valid logo category.");
+            string logoName = (f["logoName"] ?? "").Trim();
+            if (logoName.Length == 0 || logoName.Length > 150) throw new ArgumentException("Logo name is required (max 150 characters).");
+            bool isActive = !string.Equals(f["isActive"], "false", StringComparison.OrdinalIgnoreCase);
+            bool isDefault = string.Equals(f["isDefault"], "true", StringComparison.OrdinalIgnoreCase);
+            if (category == "School" || category == "System") isDefault = true;
+            if (!isActive && isDefault && (category == "School" || category == "System"))
+                throw new ArgumentException("The " + category + " logo must stay active. Replace it instead.");
+            int entityId; int.TryParse(f["entityId"], out entityId);
+            string newEntityName = (f["newEntityName"] ?? "").Trim();
+            int parentInst; int? parentInstituteId = int.TryParse(f["parentInstituteId"], out parentInst) && parentInst > 0 ? parentInst : (int?)null;
+
+            HttpPostedFile file = context.Request.Files.Count > 0 ? context.Request.Files["file"] ?? context.Request.Files[0] : null;
+            bool hasFile = file != null && file.ContentLength > 0;
+            if (logoId == 0 && !hasFile) throw new ArgumentException("Please choose a logo image.");
+
+            string folderKey = category == "School" ? "school" : category == "System" ? "system" :
+                               category == "Department" ? "departments" : category == "Institute" ? "institutes" : "programs";
+            ImageResult img = null;
+            if (hasFile)
+            {
+                img = ImageService.Process(file, ImageCategory.Logo, folderKey, category);
+                if (!img.Success) throw new ArgumentException(img.Error);
+            }
+
+            string oldPath = null; int savedId = logoId;
+            using (var conn = OpenConnection())
+            using (var tx = conn.BeginTransaction())
+            {
+                try
+                {
+                    int? depId = null, instId = null, progId = null;
+                    if (category == "Department" || category == "Institute" || category == "Program")
+                    {
+                        string table = category == "Department" ? "departments" : category == "Institute" ? "institutes" : "programs";
+                        string idCol = category == "Department" ? "department_id" : category == "Institute" ? "institute_id" : "program_id";
+                        string nameCol = category == "Department" ? "department_name" : category == "Institute" ? "institute_name" : "program_name";
+                        int resolved;
+                        if (entityId > 0)
+                        {
+                            using (var chk = new MySqlCommand("SELECT COUNT(*) FROM " + table + " WHERE " + idCol + " = @id", conn, tx))
+                            {
+                                chk.Parameters.AddWithValue("@id", entityId);
+                                if (Convert.ToInt32(chk.ExecuteScalar()) == 0) throw new ArgumentException("The selected " + category.ToLowerInvariant() + " no longer exists.");
+                            }
+                            resolved = entityId;
+                        }
+                        else resolved = GetOrCreateEntity(conn, tx, table, idCol, nameCol, newEntityName, parentInstituteId);
+                        if (category == "Department") depId = resolved; else if (category == "Institute") instId = resolved; else progId = resolved;
+                    }
+
+                    // One ACTIVE logo per slot (the DB enforces it too; this gives a friendly message)
+                    if (isActive)
+                    {
+                        string slotWhere = category == "School" ? "logo_category = 'School'" :
+                                           category == "System" ? "logo_category = 'System'" :
+                                           category == "Department" ? "department_id = @eid" :
+                                           category == "Institute" ? "institute_id = @eid" : "program_id = @eid";
+                        using (var dup = new MySqlCommand("SELECT COUNT(*) FROM branding_logos WHERE is_active = 1 AND " + slotWhere + " AND logo_id <> @self", conn, tx))
+                        {
+                            dup.Parameters.AddWithValue("@self", logoId);
+                            dup.Parameters.AddWithValue("@eid", (object)(depId ?? instId ?? progId) ?? DBNull.Value);
+                            if (Convert.ToInt32(dup.ExecuteScalar()) > 0)
+                                throw new ArgumentException(category == "School" || category == "System"
+                                    ? "An active " + category + " logo already exists. Edit it to replace the image."
+                                    : "This " + category.ToLowerInvariant() + " already has an active logo. Edit it instead.");
+                        }
+                    }
+
+                    // Only one default per category
+                    if (isActive && isDefault && category == "Department")
+                    {
+                        using (var clr = new MySqlCommand("UPDATE branding_logos SET is_default = 0 WHERE logo_category = 'Department' AND logo_id <> @self", conn, tx))
+                        {
+                            clr.Parameters.AddWithValue("@self", logoId);
+                            clr.ExecuteNonQuery();
+                        }
+                    }
+                    if (category == "Institute" || category == "Program") isDefault = false;
+
+                    if (logoId > 0)
+                    {
+                        using (var sel = new MySqlCommand("SELECT logo_path FROM branding_logos WHERE logo_id = @id FOR UPDATE", conn, tx))
+                        {
+                            sel.Parameters.AddWithValue("@id", logoId);
+                            var o = sel.ExecuteScalar();
+                            if (o == null) throw new ArgumentException("That logo no longer exists.");
+                            oldPath = Convert.ToString(o);
+                        }
+                        using (var up = new MySqlCommand(@"UPDATE branding_logos
+                              SET logo_category = @cat, logo_name = @name, logo_path = @path,
+                                  department_id = @dep, institute_id = @inst, program_id = @prog,
+                                  is_active = @act, is_default = @def, version = version + @bump
+                              WHERE logo_id = @id", conn, tx))
+                        {
+                            up.Parameters.AddWithValue("@cat", category);
+                            up.Parameters.AddWithValue("@name", logoName);
+                            up.Parameters.AddWithValue("@path", hasFile ? img.RelativePath : oldPath);
+                            up.Parameters.AddWithValue("@dep", (object)depId ?? DBNull.Value);
+                            up.Parameters.AddWithValue("@inst", (object)instId ?? DBNull.Value);
+                            up.Parameters.AddWithValue("@prog", (object)progId ?? DBNull.Value);
+                            up.Parameters.AddWithValue("@act", isActive ? 1 : 0);
+                            up.Parameters.AddWithValue("@def", isDefault ? 1 : 0);
+                            up.Parameters.AddWithValue("@bump", 1);
+                            up.Parameters.AddWithValue("@id", logoId);
+                            up.ExecuteNonQuery();
+                        }
+                    }
+                    else
+                    {
+                        using (var ins = new MySqlCommand(@"INSERT INTO branding_logos
+                              (logo_category, logo_name, logo_path, department_id, institute_id, program_id, is_active, is_default)
+                              VALUES (@cat, @name, @path, @dep, @inst, @prog, @act, @def)", conn, tx))
+                        {
+                            ins.Parameters.AddWithValue("@cat", category);
+                            ins.Parameters.AddWithValue("@name", logoName);
+                            ins.Parameters.AddWithValue("@path", img.RelativePath);
+                            ins.Parameters.AddWithValue("@dep", (object)depId ?? DBNull.Value);
+                            ins.Parameters.AddWithValue("@inst", (object)instId ?? DBNull.Value);
+                            ins.Parameters.AddWithValue("@prog", (object)progId ?? DBNull.Value);
+                            ins.Parameters.AddWithValue("@act", isActive ? 1 : 0);
+                            ins.Parameters.AddWithValue("@def", isDefault ? 1 : 0);
+                            ins.ExecuteNonQuery();
+                            savedId = (int)ins.LastInsertedId;
+                        }
+                    }
+                    tx.Commit();
+                }
+                catch (MySqlException ex)
+                {
+                    tx.Rollback();
+                    if (img != null) ImageService.TryDeleteIfUnreferenced(img.RelativePath);
+                    if (ex.Number == 1062) throw new ArgumentException("A logo is already assigned to that slot.");
+                    throw;
+                }
+                catch
+                {
+                    tx.Rollback();
+                    if (img != null) ImageService.TryDeleteIfUnreferenced(img.RelativePath); // no orphan file
+                    throw;
+                }
+            }
+
+            BrandingService.Invalidate();
+            if (hasFile && !string.IsNullOrEmpty(oldPath) && oldPath != img.RelativePath)
+                ImageService.TryDeleteIfUnreferenced(oldPath);   // only after the DB points at the new file
+            return new { logoId = savedId, warning = img != null ? img.Warning : null,
+                         savedBytes = img != null ? img.OriginalBytes - img.NewBytes : 0L };
+        }
+
+        private object DeleteLogo(HttpContext context)
+        {
+            int logoId;
+            if (!int.TryParse(context.Request.Form["logoId"], out logoId)) throw new ArgumentException("A valid logoId is required.");
+            string path = null;
+            using (var conn = OpenConnection())
+            using (var tx = conn.BeginTransaction())
+            {
+                using (var sel = new MySqlCommand("SELECT logo_path FROM branding_logos WHERE logo_id = @id FOR UPDATE", conn, tx))
+                {
+                    sel.Parameters.AddWithValue("@id", logoId);
+                    var o = sel.ExecuteScalar();
+                    if (o == null) throw new ArgumentException("That logo no longer exists.");
+                    path = Convert.ToString(o);
+                }
+                using (var del = new MySqlCommand("DELETE FROM branding_logos WHERE logo_id = @id", conn, tx))
+                {
+                    del.Parameters.AddWithValue("@id", logoId);
+                    del.ExecuteNonQuery();
+                }
+                tx.Commit();
+            }
+            BrandingService.Invalidate();
+            ImageService.TryDeleteIfUnreferenced(path);   // skips shared files and bundled defaults
+            return new { deleted = true };
         }
 
         // ==========================================================================

@@ -16,6 +16,7 @@
             tabs: { circ: <%= ShowCircTab ? "true" : "false" %>, patron: <%= ShowPatronTab ? "true" : "false" %>, attend: <%= ShowAttendTab ? "true" : "false" %> }
         };
     </script>
+    <script src="<%= ResolveUrl("~/Assets/Script/sp-avatar.js") %>"></script>
     <script src="<%= ResolveUrl("~/Assets/Script/admin-dashboard.js") %>" defer></script>
 </asp:Content>
 
@@ -249,6 +250,11 @@
                                     </div>
                                 </div>
                             </div>
+                        </div>
+
+<div class="dash-card mb-4">
+                            <h5 class="dash-card-title mb-3">Top 20 Borrowers</h5>
+                            <div id="topBorrowers" class="tb-list"></div>
                         </div>
 
                         <div class="dash-card">

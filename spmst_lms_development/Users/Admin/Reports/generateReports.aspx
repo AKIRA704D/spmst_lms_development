@@ -2,6 +2,7 @@
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
     <!-- Google Fonts -->
     <script src="<%= ResolveUrl("~/Assets/Vendor/chartjs/4.4.4/chart.umd.min.js") %>"></script>
+    <script src="<%= ResolveUrl("~/Assets/Script/sp-avatar.js") %>"></script>
     
     <style>
         /* ===== CSS Variables ===== */
@@ -547,6 +548,7 @@
             background: var(--gray-100);
             flex-shrink: 0;
         }
+        .gr-profile-photo.sp-avatar-initials { font-size: 2.6rem; }
         .gr-profile-info {
             flex: 1;
             min-width: 200px;
@@ -1874,7 +1876,7 @@
                 var dateRangeText = 'This Record Covers Borrow Dates From ' + escapeHtml(p.filterDateFrom || '') + ' to ' + escapeHtml(p.filterDateTo || '');
 
                 return '<div class="gr-profile">' +
-                    '<img class="gr-profile-photo" src="' + escapeHtml(p.photoUrl) + '" alt="Photo of ' + escapeHtml(p.fullName) + '" />' +
+                    SpAvatar.html(p.photoUrl, p.fullName, 'gr-profile-photo') +
                     '<div class="gr-profile-info">' +
                     '<p class="gr-profile-name">' + escapeHtml(p.fullName) + '</p>' +
                     '<dl class="gr-profile-grid">' +

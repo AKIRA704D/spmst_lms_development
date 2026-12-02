@@ -22,11 +22,7 @@ namespace spmst_lms_development.Users.Admin.Reports
     /// </summary>
     public class GetReports : IHttpHandler, IRequiresSessionState
     {
-        private const string DefaultAvatarDataUri =
-            "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMzIiIGZpbGw9IiNFNkU5RkYiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjI0IiByPSIxMiIgZmlsbD0iIzhDOTNENiIvPjxwYXRoIGQ9Ik0xMCA1NmMyLTE0IDEyLTIwIDIyLTIwczIwIDYgMjIgMjAiIGZpbGw9IiM4QzkzRDYiLz48L3N2Zz4=";
-
         private const string DefaultCoverAssetPath = "Assets/Covers/default-cover.jpg";
-        private const string DefaultProfileAssetPath = "Assets/Profile/default-cover.png";
 
         /// <summary>
         /// Sub-query that flattens Students/Faculty/Staff into a single borrower directory.
@@ -856,8 +852,11 @@ namespace spmst_lms_development.Users.Admin.Reports
                                     courseSection = (course ?? "-") + (string.IsNullOrWhiteSpace(section) ? "" : " / " + section);
 
                                 string profilePath = GetSafeString(reader, "profile_path");
-                                string photoUrl = ResolveImageUrl(context, profilePath, DefaultProfileAssetPath);
-                                if (string.IsNullOrWhiteSpace(photoUrl)) photoUrl = DefaultAvatarDataUri;
+// Real picture only; with no picture the report page shows the person's initials.
+                                string photoUrl = !string.IsNullOrWhiteSpace(profilePath) &&
+                                                  !string.IsNullOrEmpty(spmst_lms_development.Assets.Helper.ProfileHelper.ResolveProfileImage(profilePath))
+                                    ? ResolveImageUrl(context, profilePath, null)
+                                    : "";
 
                                 sb.Append("{");
                                 sb.Append("\"type\":\"borrower\",");

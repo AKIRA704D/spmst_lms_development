@@ -674,7 +674,8 @@ namespace spmst_lms_development.LandingPage
         private static string NormalizeAssetPath(string rawPath, bool isProfile)
         {
             if (!string.IsNullOrWhiteSpace(rawPath)) return rawPath.Replace('\\', '/');
-            return isProfile ? "Assets/Profile/default-cover.png" : "Assets/Covers/default-cover.jpg";
+            // No picture on file: profiles get "" (the page shows the person's initials, never a book icon).
+            return isProfile ? "" : "Assets/Covers/default-cover.jpg";
         }
 
         private static string GetStringParam(HttpContext context, string key, string fallback)

@@ -5,6 +5,7 @@
     <title>Print Report</title>
     <script src="<%= ResolveUrl("~/Assets/Vendor/chartjs/4.4.4/chart.umd.min.js") %>"></script>
     <script src="<%= ResolveUrl("~/Assets/Script/offline-guard.js") %>"></script>
+    <script src="<%= ResolveUrl("~/Assets/Script/sp-avatar.js") %>"></script>
     <style>
         * { box-sizing: border-box; }
         body { font-family: 'Segoe UI', Arial, sans-serif; color: #1a1a1a; margin: 0; background: #F0F0F0; }
@@ -31,6 +32,8 @@
 
         .pr-profile { display: flex; gap: 20px; flex-wrap: wrap; }
         .pr-profile-photo { width: 150px; height: 150px; object-fit: cover; border: 1px solid #E5E7EB; background: #E6E9FF; flex-shrink: 0; }
+        /* Initials fallback (this standalone print page does not load the global theme) */
+        .pr-profile-photo.sp-avatar-initials { display: flex; align-items: center; justify-content: center; background: #14532d; color: #fff; font: 700 3rem Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .pr-profile-info { flex: 1; min-width: 240px; }
         .pr-profile-name { font-size: 16px; font-weight: 700; margin: 0 0 8px 0; }
         .pr-profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; font-size: 12px; }
@@ -283,7 +286,7 @@
                 var dateRangeText = 'This Record Covers Borrow Dates From ' + escapeHtml(p.filterDateFrom || '') + ' to ' + escapeHtml(p.filterDateTo || '');
 
                 return '<div class="pr-profile">' +
-                    '<img class="pr-profile-photo" src="' + escapeHtml(p.photoUrl) + '" alt="Photo of ' + escapeHtml(p.fullName) + '" />' +
+                    SpAvatar.html(p.photoUrl, p.fullName, 'pr-profile-photo') +
                     '<div class="pr-profile-info">' +
                     '<p class="pr-profile-name">' + escapeHtml(p.fullName) + '</p>' +
                     '<dl class="pr-profile-grid">' +

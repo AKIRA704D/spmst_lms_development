@@ -297,7 +297,7 @@
             fillSelect('ptype', d.ptypes); fillSelect('gender', d.genders);
             $('btnResetFilters').disabled = !(pat.f.institute || pat.f.program || pat.f.ptype || pat.f.gender);
             pat.loaded = true;
-            return Promise.all([loadPatronOverview(token), loadPenalties(1, token)]);
+return Promise.all([loadPatronOverview(token), loadTopBorrowers(token), loadPenalties(1, token)]);
         }).catch(function (err) {
             if (!pat.gate.isCurrent(token)) return;
             showAlert(err.message || 'The patron data could not be loaded.');
@@ -312,12 +312,38 @@
         });
     }
 
+    // Logo/photo <img>: fits its box, and swaps ONCE to the School logo if the file 404s (no loop).
+    function logoImg(src, alt, cls) {
+        var fb = (window.LMSA_DASH && window.LMSA_DASH.fallbackLogo) || '';
+        return '<img class="lmsa-brand-img ' + cls + '" src="' + D.esc(src || fb) + '" alt="' + D.esc(alt) + '" loading="lazy" decoding="async" ' +
+            'onerror="this.onerror=null;this.src=\'' + D.esc(fb) + '\';" />';
+    }
+
+    function loadTopBorrowers(token) {
+        return D.api('topborrowers', filterParams()).then(function (d) {
+            if (!pat.gate.isCurrent(token)) return;
+            var el = $('topBorrowers');
+            if (!el) return;
+            if (d.fallbackLogo) { window.LMSA_DASH = window.LMSA_DASH || {}; if (!window.LMSA_DASH.fallbackLogo) window.LMSA_DASH.fallbackLogo = d.fallbackLogo; }
+            if (!d.items || d.items.length === 0) { el.innerHTML = D.emptyHtml('No borrowing activity for the selected filters.', 'fa-circle-info'); return; }
+            el.innerHTML = d.items.map(function (b) {
+                return '<div class="tb-row">' +
+                    '<span class="tb-rank">' + b.rank + '</span>' +
+                    '<span class="tb-avatar">' + SpAvatar.html(b.image, b.name, 'tb-img') + '</span>' +
+                    '<span class="tb-info"><span class="tb-name text-truncate" title="' + D.esc(b.name) + '">' + D.esc(b.name) + '</span>' +
+                    '<span class="tb-meta text-truncate">' + D.esc(b.type) + (b.unit ? ' &middot; ' + D.esc(b.unit) : '') + '</span></span>' +
+                    '<span class="tb-count">' + b.borrows + '<small>books</small></span></div>';
+            }).join('');
+        });
+    }
+
     function barList(id, rows, offset, emptyMsg) {
         var el = $(id);
         if (!rows || rows.length === 0) { el.innerHTML = D.emptyHtml(emptyMsg, 'fa-circle-info'); return; }
         el.innerHTML = rows.map(function (r, i) {
+var logo = r.logo ? '<span class="bar-logo">' + logoImg(r.logo, r.name + ' logo', 'bar-logo-img') + '</span>' : '';
             return '<div class="mb-3"><div class="d-flex justify-content-between mb-1 gap-2">' +
-                '<span class="small fw-bold text-truncate" title="' + D.esc(r.name) + '">' + D.esc(r.name) + '</span>' +
+                '<span class="small fw-bold text-truncate d-flex align-items-center gap-2" title="' + D.esc(r.name) + '">' + logo + '<span class="text-truncate">' + D.esc(r.name) + '</span></span>' +
                 '<span class="small text-muted text-nowrap">' + r.count + ' &middot; ' + r.percentage + '%</span></div>' +
                 '<div class="progress"><div class="progress-bar" role="progressbar" style="width:' + r.percentage + '%;background-color:' + getColor(i + offset) + ';"></div></div></div>';
         }).join('');

@@ -21,15 +21,15 @@ namespace spmst_lms_development.Assets.Helper
     ///    any folder depth, and carries ?v=&lt;version&gt; so browsers refetch after a replace.
     ///  * Nothing is stored in page fields, so postbacks / validation errors cannot lose logos.
     ///  * A missing or empty file falls back along the documented chain, ending at the bundled
-    ///    default PNGs in Assets/Logo. Book icons are never used.
+    ///    default PNGs in Assets/Images/Logo/Defaults. Book icons are never used.
     /// </summary>
     public static class BrandingService
     {
         // Bundled files that ship with the app (final fallback only).
-        public const string DefaultSchool  = "Assets/Logo/spamast_logo.png";
-        public const string DefaultLibrary = "Assets/Logo/spamast_library_logo.png";
-        public const string DefaultSystem  = "Assets/Logo/spamast_lmsa_logo.png";
-        public const string DefaultAvatar  = "Assets/Logo/spamast_logo.png"; // used only when even the School logo is unusable
+        public const string DefaultSchool  = "Assets/Images/Logo/Defaults/spamast_logo.png";
+        public const string DefaultLibrary = "Assets/Images/Logo/Defaults/spamast_library_logo.png";
+        public const string DefaultSystem  = "Assets/Images/Logo/Defaults/spamast_lmsa_logo.png";
+        public const string DefaultAvatar  = "Assets/Images/Logo/Defaults/spamast_logo.png"; // used only when even the School logo is unusable
 
         private const string CacheKey = "lmsa_branding_snapshot_v2";
         private const int CacheMinutes = 30; // safety net only; writes invalidate immediately
@@ -90,7 +90,16 @@ namespace spmst_lms_development.Assets.Helper
         }
 
         /// <summary>
-        /// Borrower picture with the mandated priority:
+        /// The person's real uploaded picture URL, or null when they have none (callers then show INITIALS,
+        /// never a logo or book icon). Single rule used by dashboards, reports and the landing page.
+        /// </summary>
+        public static string BorrowerPhotoUrl(string profilePath)
+        {
+            return ProfileHelper.ResolveProfileImage(profilePath);
+        }
+
+        /// <summary>
+        /// [Legacy] Borrower picture with the old priority:
         ///  1 uploaded profile picture  2 org logo for the borrower type  3 School logo  4 generic avatar.
         /// Student -> Program, then Institute.  Faculty -> Institute.  Staff -> Department.
         /// The System logo is never used.  IDs must be the borrower's real ProgramID / InstituteID / DepartmentID.
@@ -134,6 +143,60 @@ namespace spmst_lms_development.Assets.Helper
                    OnErrorAttr(fallbackUrl) + " />";
         }
 
+        // ------------------------------------------------------------------ name -> ID (for name-only legacy queries)
+        private const string NameMapKey = "lmsa_org_name_map_v1";
+
+        private sealed class NameMaps
+        {
+            public Dictionary<string, int> Institutes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, int> Programs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, int> Departments = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static NameMaps Names()
+        {
+            var cached = HttpRuntime.Cache[NameMapKey] as NameMaps;
+            if (cached != null) return cached;
+            var m = new NameMaps();
+            try
+            {
+                var cs = ConfigurationManager.ConnectionStrings["LmsDb"].ConnectionString;
+                using (var conn = new MySqlConnection(cs))
+                {
+                    conn.Open();
+                    Fill(conn, "SELECT institute_id, institute_name FROM institutes", m.Institutes);
+                    Fill(conn, "SELECT program_id, program_name FROM programs", m.Programs);
+                    Fill(conn, "SELECT department_id, department_name FROM departments", m.Departments);
+                }
+                HttpRuntime.Cache.Insert(NameMapKey, m, null, DateTime.UtcNow.AddMinutes(CacheMinutes), Cache.NoSlidingExpiration);
+            }
+            catch { }
+            return m;
+        }
+
+        private static void Fill(MySqlConnection conn, string sql, Dictionary<string, int> into)
+        {
+            using (var cmd = new MySqlCommand(sql, conn))
+            using (var r = cmd.ExecuteReader())
+                while (r.Read()) into[Convert.ToString(r[1]).Trim()] = Convert.ToInt32(r[0]);
+        }
+
+        /// <summary>
+        /// For queries that only expose names (e.g. the reports view): resolves the real IDs from the lookup
+        /// tables by exact name, then applies the normal borrower fallback chain.
+        /// </summary>
+        public static string BorrowerImageUrlByName(string role, string profilePath,
+                                                    string programName, string instituteName, string departmentName)
+        {
+            var n = Names();
+            int id;
+            int? prog = null, inst = null, dep = null;
+            if (!string.IsNullOrWhiteSpace(programName) && n.Programs.TryGetValue(programName.Trim(), out id)) prog = id;
+            if (!string.IsNullOrWhiteSpace(instituteName) && n.Institutes.TryGetValue(instituteName.Trim(), out id)) inst = id;
+            if (!string.IsNullOrWhiteSpace(departmentName) && n.Departments.TryGetValue(departmentName.Trim(), out id)) dep = id;
+            return BorrowerImageUrl(role, profilePath, prog, inst, dep);
+        }
+
         // ------------------------------------------------------------------ ready-made tags (what pages use)
         /// <summary>School logo &lt;img&gt; with safe one-shot fallback to the bundled default.</summary>
         public static string SchoolImg(string cssClass)  { return Img(SchoolUrl,  "School logo",         cssClass, AbsoluteUrl(DefaultSchool)); }
@@ -147,6 +210,7 @@ namespace spmst_lms_development.Assets.Helper
         public static void Invalidate()
         {
             HttpRuntime.Cache.Remove(CacheKey);
+            HttpRuntime.Cache.Remove(NameMapKey);
         }
 
         // ------------------------------------------------------------------ internals
